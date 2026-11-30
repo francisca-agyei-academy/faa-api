@@ -39,7 +39,7 @@ const catalog: SeedCourse[] = [
       "A step-by-step path from your first search to a strategic, fully funded postgraduate application abroad.",
     imageKey: "graduate",
     audience:
-      "African final-year students, recent graduates and early-career applicants who want a funded postgraduate degree abroad but do not know how to navigate the process.",
+      "Final-year students, recent graduates and early-career applicants who want a funded postgraduate degree abroad but do not know how to navigate the process.",
     outcomeFrom: "I want to do a PhD abroad, but I have no idea where to start.",
     outcomeTo:
       "I understand the process, know where to search, can identify supervisors, prepare my documents and submit a strategic application.",
