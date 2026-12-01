@@ -17,6 +17,9 @@ async function list(query: unknown) {
   const filtered = db.orm.public.Order.where((o) => {
     const conditions = [o.id.isNotNull()];
     if (input.status) conditions.push(o.status.eq(input.status));
+    if (input.type === "module") conditions.push(o.moduleId.isNotNull());
+    if (input.type === "course") conditions.push(o.courseId.isNotNull());
+    if (input.type === "consultation") conditions.push(o.moduleId.isNull(), o.courseId.isNull());
     if (pattern) {
       conditions.push(buyerIds.length ? or(o.reference.ilike(pattern), o.userId.in(buyerIds)) : o.reference.ilike(pattern));
     }
@@ -28,13 +31,25 @@ async function list(query: unknown) {
     filtered
       .include("user", (user) => user.select(...userFields))
       .include("purchases", (purchases) => purchases.count())
+      .include("module", (module) => module.select("id", "title"))
+      .include("course", (course) => course.select("id", "title"))
+      .include("consultationBookings", (bookings) =>
+        bookings.select("id", "status").include("slot", (slot) => slot.select("title", "startsAt", "durationMinutes")),
+      )
       .orderBy([(o) => o.createdAt.desc(), (o) => o.id.desc()])
       .limit(input.pageSize)
       .offset((input.page - 1) * input.pageSize)
       .all(),
   ]);
 
-  return paginate(items, total, input.page, input.pageSize);
+  return paginate(items.map(withKind), total, input.page, input.pageSize);
+}
+
+/** Labels an order by what it paid for, and replaces the bookings list with the one booking it paid for. */
+function withKind<T extends { moduleId: string | null; courseId: string | null; consultationBookings: unknown[] }>(order: T) {
+  const { consultationBookings, ...rest } = order;
+  const kind = order.moduleId ? "module" : order.courseId ? "course" : "consultation";
+  return { ...rest, kind, consultation: (consultationBookings[0] ?? null) as T["consultationBookings"][number] | null };
 }
 
 async function get(id: string) {
@@ -45,6 +60,13 @@ async function get(id: string) {
         .select("id", "expiresAt", "createdAt")
         .include("module", (module) => module.select("id", "title", "price")),
     )
+    .include("module", (module) => module.select("id", "title"))
+    .include("course", (course) => course.select("id", "title"))
+    .include("consultationBookings", (bookings) =>
+      bookings
+        .select("id", "status", "topic", "confirmedAt", "cancelledAt")
+        .include("slot", (slot) => slot.select("id", "title", "startsAt", "durationMinutes", "meetingUrl")),
+    )
     .include("transactions", (transactions) =>
       transactions
         .select("id", "reference", "paystackId", "amount", "currency", "status", "gatewayResponse", "channel", "paidAt", "createdAt")
@@ -52,7 +74,7 @@ async function get(id: string) {
     )
     .first();
   if (!order) throw notFound("Order not found");
-  return order;
+  return withKind(order);
 }
 
 export const adminOrderService = { list, get };

@@ -115,6 +115,8 @@ export const manualOrderSchema = z.intersection(
 export const orderListSchema = z.object({
   search: z.string().trim().max(200).optional(),
   status: z.enum(["PENDING", "SUCCESS", "FAILED", "REFUNDED"]).optional(),
+  /** What the order paid for. A consultation order has neither a module nor a course. */
+  type: z.enum(["module", "course", "consultation"]).optional(),
   page,
   pageSize,
 });
