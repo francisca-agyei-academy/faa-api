@@ -7,11 +7,8 @@ const meetingUrl = z
 
 export const bookSchema = z.object({
   slotId: z.string().min(1).max(64),
-  topic: z
-    .string()
-    .trim()
-    .min(10, "Tell us a little about what you'd like to discuss (at least 10 characters).")
-    .max(2000),
+  /** Optional: what the student wants to discuss, to help prepare. Empty when skipped. */
+  topic: z.string().trim().max(2000).default(""),
 });
 
 export const slotCreateSchema = z.object({

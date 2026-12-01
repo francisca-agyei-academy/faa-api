@@ -345,7 +345,7 @@ function consultationEmail(
     `${c.title}`,
     `When: ${when}`,
     `Length: ${c.durationMinutes} minutes`,
-    `Your topic: ${c.topic}`,
+    ...(c.topic ? [`Your topic: ${c.topic}`] : []),
     ...(linkLine ? ["", linkLine] : []),
     "",
     `Your consultations: ${myConsultations}`,
@@ -365,7 +365,7 @@ function consultationEmail(
       ${row("Session", `<strong>${escapeHtml(c.title)}</strong>`)}
       ${row("When", escapeHtml(when))}
       ${row("Length", `${c.durationMinutes} minutes`)}
-      ${row("Your topic", escapeHtml(c.topic))}
+      ${c.topic ? row("Your topic", escapeHtml(c.topic)) : ""}
     </table>
     ${
       join
