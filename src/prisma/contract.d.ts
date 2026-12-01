@@ -23,9 +23,9 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'de83de302c4a83caedf5bcc34f823c385fbe8ce3fd8771d385bfc1a7a94f20e8'>;
+  StorageHashBase<'af14382c47db9c8f004ff146579f2ee7d40a083f2a3579d7bb114106b093b425'>;
 export type ExecutionHash =
-  ExecutionHashBase<'1007e006fb47774deac2185bda992f4f51d9a41b1bc1f2cb28e3562b10ab0eff'>;
+  ExecutionHashBase<'0fb6d077012216701678c0163c9ac2da8bf260469bc20758b77ec1d9fb232be4'>;
 export type ProfileHash =
   ProfileHashBase<'3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2'>;
 
@@ -273,6 +273,12 @@ type ParameterizedOutputTypeFunctions = PgParameterizedOutputTypes;
 type FieldTypeOverrides = {
   readonly public: {
     readonly models: {
+      readonly ConsultationBooking: {
+        readonly status: {
+          readonly output: 'PENDING' | 'CONFIRMED' | 'CANCELLED' | 'NEEDS_ATTENTION';
+          readonly input: 'PENDING' | 'CONFIRMED' | 'CANCELLED' | 'NEEDS_ATTENTION';
+        };
+      };
       readonly EmailJob: {
         readonly status: {
           readonly output: 'PENDING' | 'SENDING' | 'SENT' | 'FAILED';
@@ -310,6 +316,12 @@ export type FieldInputTypes = FieldTypesFromDomain<
 >;
 type ColumnTypeOverrides = {
   readonly public: {
+    readonly ConsultationBooking: {
+      readonly status: {
+        readonly output: 'PENDING' | 'CONFIRMED' | 'CANCELLED' | 'NEEDS_ATTENTION';
+        readonly input: 'PENDING' | 'CONFIRMED' | 'CANCELLED' | 'NEEDS_ATTENTION';
+      };
+    };
     readonly EmailJob: {
       readonly status: {
         readonly output: 'PENDING' | 'SENDING' | 'SENT' | 'FAILED';
@@ -343,6 +355,39 @@ export type StorageColumnInputTypes = ColumnTypesFromStorage<
 >;
 
 export namespace Models {
+  export type public_ConsultationBooking = {
+    cancelledAt: FieldOutputTypes['public']['ConsultationBooking']['cancelledAt'];
+    confirmedAt: FieldOutputTypes['public']['ConsultationBooking']['confirmedAt'];
+    createdAt: FieldOutputTypes['public']['ConsultationBooking']['createdAt'];
+    id: FieldOutputTypes['public']['ConsultationBooking']['id'];
+    orderId: FieldOutputTypes['public']['ConsultationBooking']['orderId'];
+    reminderSentAt: FieldOutputTypes['public']['ConsultationBooking']['reminderSentAt'];
+    slotId: FieldOutputTypes['public']['ConsultationBooking']['slotId'];
+    status: FieldOutputTypes['public']['ConsultationBooking']['status'];
+    topic: FieldOutputTypes['public']['ConsultationBooking']['topic'];
+    updatedAt: FieldOutputTypes['public']['ConsultationBooking']['updatedAt'];
+    userId: FieldOutputTypes['public']['ConsultationBooking']['userId'];
+    order: public_Order | null;
+    slot: public_ConsultationSlot;
+    user: public_User;
+    readonly [RelationKeys]?: 'order' | 'slot' | 'user';
+  };
+  export type public_ConsultationSlot = {
+    bookedAt: FieldOutputTypes['public']['ConsultationSlot']['bookedAt'];
+    createdAt: FieldOutputTypes['public']['ConsultationSlot']['createdAt'];
+    durationMinutes: FieldOutputTypes['public']['ConsultationSlot']['durationMinutes'];
+    heldByUserId: FieldOutputTypes['public']['ConsultationSlot']['heldByUserId'];
+    heldUntil: FieldOutputTypes['public']['ConsultationSlot']['heldUntil'];
+    id: FieldOutputTypes['public']['ConsultationSlot']['id'];
+    isPublished: FieldOutputTypes['public']['ConsultationSlot']['isPublished'];
+    meetingUrl: FieldOutputTypes['public']['ConsultationSlot']['meetingUrl'];
+    price: FieldOutputTypes['public']['ConsultationSlot']['price'];
+    startsAt: FieldOutputTypes['public']['ConsultationSlot']['startsAt'];
+    title: FieldOutputTypes['public']['ConsultationSlot']['title'];
+    updatedAt: FieldOutputTypes['public']['ConsultationSlot']['updatedAt'];
+    bookings: public_ConsultationBooking[];
+    readonly [RelationKeys]?: 'bookings';
+  };
   export type public_Course = {
     audience: FieldOutputTypes['public']['Course']['audience'];
     createdAt: FieldOutputTypes['public']['Course']['createdAt'];
@@ -438,12 +483,14 @@ export namespace Models {
     status: FieldOutputTypes['public']['Order']['status'];
     updatedAt: FieldOutputTypes['public']['Order']['updatedAt'];
     userId: FieldOutputTypes['public']['Order']['userId'];
+    consultationBookings: public_ConsultationBooking[];
     course: public_Course | null;
     module: public_Module | null;
     purchases: public_Purchase[];
     transactions: public_PaymentTransaction[];
     user: public_User;
-    readonly [RelationKeys]?: 'course' | 'module' | 'purchases' | 'transactions' | 'user';
+    readonly [RelationKeys]?:
+      'consultationBookings' | 'course' | 'module' | 'purchases' | 'transactions' | 'user';
   };
   export type public_PaymentTransaction = {
     amount: FieldOutputTypes['public']['PaymentTransaction']['amount'];
@@ -513,16 +560,20 @@ export namespace Models {
     role: FieldOutputTypes['public']['User']['role'];
     tokenVersion: FieldOutputTypes['public']['User']['tokenVersion'];
     updatedAt: FieldOutputTypes['public']['User']['updatedAt'];
+    consultationBookings: public_ConsultationBooking[];
     lessonProgress: public_LessonProgress[];
     orders: public_Order[];
     purchases: public_Purchase[];
     sessions: public_Session[];
-    readonly [RelationKeys]?: 'lessonProgress' | 'orders' | 'purchases' | 'sessions';
+    readonly [RelationKeys]?:
+      'consultationBookings' | 'lessonProgress' | 'orders' | 'purchases' | 'sessions';
   };
 }
 
 export declare const models: {
   public: {
+    ConsultationBooking: Models.public_ConsultationBooking;
+    ConsultationSlot: Models.public_ConsultationSlot;
     Course: Models.public_Course;
     EmailJob: Models.public_EmailJob;
     Lesson: Models.public_Lesson;
@@ -554,6 +605,241 @@ type ContractBase = Omit<
         readonly kind: 'postgres-schema';
         readonly entries: {
           readonly table: {
+            readonly ConsultationBooking: {
+              columns: {
+                readonly cancelledAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly confirmedAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly createdAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/char';
+                  readonly codecId: 'sql/char@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly length: 24 };
+                  readonly many: false;
+                };
+                readonly orderId: {
+                  readonly dataType: 'pg/char';
+                  readonly codecId: 'sql/char@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly length: 24 };
+                  readonly many: false;
+                };
+                readonly reminderSentAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly slotId: {
+                  readonly dataType: 'pg/char';
+                  readonly codecId: 'sql/char@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly length: 24 };
+                  readonly many: false;
+                };
+                readonly status: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', 'PENDING'>;
+                  };
+                  readonly many: false;
+                };
+                readonly topic: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly updatedAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly userId: {
+                  readonly dataType: 'pg/char';
+                  readonly codecId: 'sql/char@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly length: 24 };
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [{ readonly columns: readonly ['orderId'] }];
+              indexes: readonly [
+                {
+                  readonly name: 'ConsultationBooking_slotId_idx_4d7c6bc9';
+                  readonly prefix: 'ConsultationBooking_slotId_idx';
+                  readonly columns: readonly ['slotId'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'ConsultationBooking_userId_idx_a489d58a';
+                  readonly prefix: 'ConsultationBooking_userId_idx';
+                  readonly columns: readonly ['userId'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'ConsultationBooking';
+                    readonly columns: readonly ['slotId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'ConsultationSlot';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'ConsultationBooking';
+                    readonly columns: readonly ['userId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'User';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'ConsultationBooking';
+                    readonly columns: readonly ['orderId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'Order';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
+            readonly ConsultationSlot: {
+              columns: {
+                readonly bookedAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly createdAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly durationMinutes: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly heldByUserId: {
+                  readonly dataType: 'pg/char';
+                  readonly codecId: 'sql/char@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly length: 24 };
+                  readonly many: false;
+                };
+                readonly heldUntil: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/char';
+                  readonly codecId: 'sql/char@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly length: 24 };
+                  readonly many: false;
+                };
+                readonly isPublished: {
+                  readonly dataType: 'pg/bool';
+                  readonly codecId: 'pg/bool@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/bool@1', true>;
+                  };
+                  readonly many: false;
+                };
+                readonly meetingUrl: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly price: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly startsAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly title: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', 'Consultation'>;
+                  };
+                  readonly many: false;
+                };
+                readonly updatedAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'ConsultationSlot_startsAt_idx_5ff0df68';
+                  readonly prefix: 'ConsultationSlot_startsAt_idx';
+                  readonly columns: readonly ['startsAt'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [];
+            };
             readonly Course: {
               columns: {
                 readonly audience: {
@@ -1757,6 +2043,10 @@ type ContractBase = Omit<
             };
           };
           readonly valueSet: {
+            readonly BookingStatus: {
+              readonly kind: 'valueSet';
+              readonly values: readonly ['PENDING', 'CONFIRMED', 'CANCELLED', 'NEEDS_ATTENTION'];
+            };
             readonly EmailStatus: {
               readonly kind: 'valueSet';
               readonly values: readonly ['PENDING', 'SENDING', 'SENT', 'FAILED'];
@@ -1780,6 +2070,14 @@ type ContractBase = Omit<
   readonly target: 'postgres';
   readonly targetFamily: 'sql';
   readonly roots: {
+    readonly ConsultationBooking: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'ConsultationBooking';
+    };
+    readonly ConsultationSlot: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'ConsultationSlot';
+    };
     readonly Course: { readonly namespace: 'public' & NamespaceId; readonly model: 'Course' };
     readonly EmailJob: { readonly namespace: 'public' & NamespaceId; readonly model: 'EmailJob' };
     readonly Lesson: { readonly namespace: 'public' & NamespaceId; readonly model: 'Lesson' };
@@ -1801,6 +2099,249 @@ type ContractBase = Omit<
     readonly namespaces: {
       readonly public: {
         readonly models: {
+          readonly ConsultationBooking: {
+            readonly fields: {
+              readonly cancelledAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly confirmedAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'sql/char@1';
+                  readonly typeParams: { readonly length: 24 };
+                };
+              };
+              readonly orderId: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'sql/char@1';
+                  readonly typeParams: { readonly length: 24 };
+                };
+              };
+              readonly reminderSentAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly slotId: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'sql/char@1';
+                  readonly typeParams: { readonly length: 24 };
+                };
+              };
+              readonly status: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly topic: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly updatedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                };
+              };
+              readonly userId: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'sql/char@1';
+                  readonly typeParams: { readonly length: 24 };
+                };
+              };
+            };
+            readonly relations: {
+              readonly order: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Order';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: true;
+                readonly on: {
+                  readonly localFields: readonly ['orderId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly slot: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'ConsultationSlot';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['slotId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly user: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['userId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'ConsultationBooking';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly cancelledAt: { readonly column: 'cancelledAt' };
+                readonly confirmedAt: { readonly column: 'confirmedAt' };
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly id: { readonly column: 'id' };
+                readonly orderId: { readonly column: 'orderId' };
+                readonly reminderSentAt: { readonly column: 'reminderSentAt' };
+                readonly slotId: { readonly column: 'slotId' };
+                readonly status: { readonly column: 'status' };
+                readonly topic: { readonly column: 'topic' };
+                readonly updatedAt: { readonly column: 'updatedAt' };
+                readonly userId: { readonly column: 'userId' };
+              };
+            };
+          };
+          readonly ConsultationSlot: {
+            readonly fields: {
+              readonly bookedAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                };
+              };
+              readonly durationMinutes: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly heldByUserId: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'sql/char@1';
+                  readonly typeParams: { readonly length: 24 };
+                };
+              };
+              readonly heldUntil: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'sql/char@1';
+                  readonly typeParams: { readonly length: 24 };
+                };
+              };
+              readonly isPublished: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
+              };
+              readonly meetingUrl: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly price: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly startsAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly title: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly updatedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                };
+              };
+            };
+            readonly relations: {
+              readonly bookings: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'ConsultationBooking';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['slotId'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'ConsultationSlot';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly bookedAt: { readonly column: 'bookedAt' };
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly durationMinutes: { readonly column: 'durationMinutes' };
+                readonly heldByUserId: { readonly column: 'heldByUserId' };
+                readonly heldUntil: { readonly column: 'heldUntil' };
+                readonly id: { readonly column: 'id' };
+                readonly isPublished: { readonly column: 'isPublished' };
+                readonly meetingUrl: { readonly column: 'meetingUrl' };
+                readonly price: { readonly column: 'price' };
+                readonly startsAt: { readonly column: 'startsAt' };
+                readonly title: { readonly column: 'title' };
+                readonly updatedAt: { readonly column: 'updatedAt' };
+              };
+            };
+          };
           readonly Course: {
             readonly fields: {
               readonly audience: {
@@ -2413,6 +2954,17 @@ type ContractBase = Omit<
               };
             };
             readonly relations: {
+              readonly consultationBookings: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'ConsultationBooking';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['orderId'];
+                };
+              };
               readonly course: {
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
@@ -2923,6 +3475,17 @@ type ContractBase = Omit<
               };
             };
             readonly relations: {
+              readonly consultationBookings: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'ConsultationBooking';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['userId'];
+                };
+              };
               readonly lessonProgress: {
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
@@ -2998,6 +3561,15 @@ type ContractBase = Omit<
           };
         };
         readonly enum: {
+          readonly BookingStatus: {
+            readonly codecId: 'pg/text@1';
+            readonly members: readonly [
+              { readonly name: 'PENDING'; readonly value: 'PENDING' },
+              { readonly name: 'CONFIRMED'; readonly value: 'CONFIRMED' },
+              { readonly name: 'CANCELLED'; readonly value: 'CANCELLED' },
+              { readonly name: 'NEEDS_ATTENTION'; readonly value: 'NEEDS_ATTENTION' },
+            ];
+          };
           readonly EmailStatus: {
             readonly codecId: 'pg/text@1';
             readonly members: readonly [
@@ -3025,6 +3597,12 @@ type ContractBase = Omit<
           };
         };
         readonly enumMemberTypes?: {
+          readonly BookingStatus: readonly [
+            { readonly name: 'PENDING'; readonly value: 'PENDING' },
+            { readonly name: 'CONFIRMED'; readonly value: 'CONFIRMED' },
+            { readonly name: 'CANCELLED'; readonly value: 'CANCELLED' },
+            { readonly name: 'NEEDS_ATTENTION'; readonly value: 'NEEDS_ATTENTION' },
+          ];
           readonly EmailStatus: readonly [
             { readonly name: 'PENDING'; readonly value: 'PENDING' },
             { readonly name: 'SENDING'; readonly value: 'SENDING' },
@@ -3077,6 +3655,56 @@ type ContractBase = Omit<
     readonly executionHash: ExecutionHash;
     readonly mutations: {
       readonly defaults: readonly [
+        {
+          readonly onCreate: { readonly id: 'timestampNow'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'ConsultationBooking';
+            readonly field: 'createdAt';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'cuid2'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'ConsultationBooking';
+            readonly field: 'id';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'timestampNow'; readonly kind: 'generator' };
+          readonly onUpdate: { readonly id: 'timestampNow'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'ConsultationBooking';
+            readonly field: 'updatedAt';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'timestampNow'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'ConsultationSlot';
+            readonly field: 'createdAt';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'cuid2'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'ConsultationSlot';
+            readonly field: 'id';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'timestampNow'; readonly kind: 'generator' };
+          readonly onUpdate: { readonly id: 'timestampNow'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'ConsultationSlot';
+            readonly field: 'updatedAt';
+            readonly namespace: 'public';
+          };
+        },
         {
           readonly onCreate: { readonly id: 'timestampNow'; readonly kind: 'generator' };
           readonly ref: {

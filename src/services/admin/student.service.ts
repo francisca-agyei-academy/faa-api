@@ -4,6 +4,7 @@ import bcrypt from "bcrypt";
 import { db } from "../../lib/db.js";
 import { badRequest, conflict, isUniqueViolation, notFound } from "../../lib/errors.js";
 import { logger } from "../../lib/logger.js";
+import { parseUpdate } from "../../lib/validation.js";
 import { sendEmailInBackground } from "../../lib/mailer.js";
 import { createEmailToken } from "../../lib/tokens.js";
 import { paginate, studentCreateSchema, studentListSchema, studentUpdateSchema } from "../../types/admin.types.js";
@@ -77,7 +78,7 @@ async function get(id: string) {
 }
 
 async function update(id: string, body: unknown, adminId: string) {
-  const input = studentUpdateSchema.parse(body);
+  const input = parseUpdate(studentUpdateSchema, body);
   if (id === adminId) throw badRequest("You can't change your own role or status");
 
   const updated = await db.orm.public.User.where({ id }).select(...listFields).update(input);

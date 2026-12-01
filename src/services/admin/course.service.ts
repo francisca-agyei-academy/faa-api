@@ -1,6 +1,7 @@
 import { db } from "../../lib/db.js";
 import { conflict, isForeignKeyViolation, isUniqueViolation, notFound } from "../../lib/errors.js";
 import { logger } from "../../lib/logger.js";
+import { parseUpdate } from "../../lib/validation.js";
 import { deleteStoredImage, uploadCourseImage } from "../../lib/storage.js";
 import {
   courseCreateSchema,
@@ -45,7 +46,7 @@ async function create(body: unknown, adminId: string) {
 }
 
 async function update(id: string, body: unknown, adminId: string) {
-  const input = courseUpdateSchema.parse(body);
+  const input = parseUpdate(courseUpdateSchema, body);
   try {
     const course = await db.orm.public.Course.where({ id }).update(input);
     if (!course) throw notFound("Course not found");
@@ -102,7 +103,7 @@ async function createModule(courseId: string, body: unknown, adminId: string) {
 }
 
 async function updateModule(id: string, body: unknown, adminId: string) {
-  const input = moduleUpdateSchema.parse(body);
+  const input = parseUpdate(moduleUpdateSchema, body);
   const updated = await db.orm.public.Module.where({ id }).update(input);
   if (!updated) throw notFound("Module not found");
   log.info({ event: "admin.module_updated", adminId, moduleId: id, fields: Object.keys(input) }, "module updated");
@@ -178,7 +179,7 @@ async function createLesson(moduleId: string, body: unknown, adminId: string) {
 }
 
 async function updateLesson(id: string, body: unknown, adminId: string) {
-  const input = lessonUpdateSchema.parse(body);
+  const input = parseUpdate(lessonUpdateSchema, body);
   const updated = await db.orm.public.Lesson.where({ id }).select("id", "order", "title", "body", "updatedAt").update(input);
   if (!updated) throw notFound("Lesson not found");
   log.info({ event: "admin.lesson_updated", adminId, lessonId: id, fields: Object.keys(input) }, "lesson updated");

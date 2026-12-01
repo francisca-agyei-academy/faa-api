@@ -33,6 +33,16 @@ enum OrderStatus {
   REFUNDED = "REFUNDED"
 }
 
+enum BookingStatus {
+  @@type("pg/text@1")
+  // Waiting for payment; the slot is held for the student meanwhile
+  PENDING         = "PENDING"
+  CONFIRMED       = "CONFIRMED"
+  CANCELLED       = "CANCELLED"
+  // Paid after the hold ran out and someone else had booked the slot: admin must reschedule or refund
+  NEEDS_ATTENTION = "NEEDS_ATTENTION"
+}
+
 enum EmailStatus {
   @@type("pg/text@1")
   PENDING = "PENDING"
@@ -82,6 +92,7 @@ model User {
   orders              Order[]
   purchases           Purchase[]
   lessonProgress      LessonProgress[]
+  consultationBookings ConsultationBooking[]
 
   +Timestamps
 
@@ -233,6 +244,8 @@ model Order {
 
   purchases    Purchase[]
   transactions PaymentTransaction[]
+  // Set instead of moduleId/courseId when the order pays for a consultation
+  consultationBookings ConsultationBooking[]
 
   +Timestamps
 
@@ -281,6 +294,59 @@ model PaymentTransaction {
   +Timestamps
 
   @@index([orderId])
+
+  @@rls
+}
+
+// A time an admin is available for a one-to-one consultation. Students book it by paying.
+model ConsultationSlot {
+  id              Cuid2      @id @onCreate(cuid(2))
+  // Shown to students, e.g. "PhD application review"
+  title           String     @default("Consultation")
+  startsAt        Timestamp
+  durationMinutes Int
+  // In pesewas; 0 = free
+  price           Int
+  // Video call link (Google Meet, Zoom…), shown to the student once booked
+  meetingUrl      String?
+  isPublished     Boolean    @default(true)
+  // While a student is paying, the slot is held for them so nobody else can take it
+  heldUntil       Timestamp?
+  heldByUserId    Cuid2?
+  // Set once a booking is confirmed; a booked slot is no longer offered
+  bookedAt        Timestamp?
+
+  bookings        ConsultationBooking[]
+
+  +Timestamps
+
+  @@index([startsAt])
+
+  @@rls
+}
+
+model ConsultationBooking {
+  id             Cuid2            @id @onCreate(cuid(2))
+  slotId         Cuid2
+  slot           ConsultationSlot @relation(fields: [slotId], references: [id], onDelete: Restrict)
+  userId         Cuid2
+  user           User             @relation(fields: [userId], references: [id], onDelete: Restrict)
+  // What the student wants to discuss
+  topic          String
+  status         BookingStatus    @default(PENDING)
+  // The payment; null for a free slot
+  orderId        Cuid2?
+  order          Order?           @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  confirmedAt    Timestamp?
+  cancelledAt    Timestamp?
+  // The "your consultation is tomorrow" email
+  reminderSentAt Timestamp?
+
+  +Timestamps
+
+  @@unique([orderId])
+  @@index([slotId])
+  @@index([userId])
 
   @@rls
 }

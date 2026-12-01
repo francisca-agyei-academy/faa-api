@@ -300,3 +300,118 @@ export function accessEndedEmail(to: string, firstName: string, items: AccessIte
     footer: "Renewing gives you a full new access period from the day you renew.",
   });
 }
+
+/* ───────── Consultations ───────── */
+
+export interface ConsultationEmailInfo {
+  title: string;
+  startsAt: Date;
+  durationMinutes: number;
+  meetingUrl: string | null;
+  topic: string;
+}
+
+/** e.g. "Tuesday 9 December 2026, 14:00 GMT" (Ghana time, which is GMT all year). */
+export const formatConsultationTime = (date: Date) =>
+  `${date.toLocaleString("en-GB", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "Africa/Accra",
+  })} GMT`;
+
+function consultationEmail(
+  to: string,
+  firstName: string,
+  c: ConsultationEmailInfo,
+  copy: { subject: string; heading: string; intro: string; footer: string; showLink: boolean },
+): Email {
+  const when = formatConsultationTime(c.startsAt);
+  const myConsultations = `${env.APP_URL}/my-consultations`;
+  const join = copy.showLink && c.meetingUrl;
+  const linkLine = copy.showLink
+    ? c.meetingUrl
+      ? `Join the call: ${c.meetingUrl}`
+      : "The video call link will be shared with you before the consultation."
+    : "";
+  const text = [
+    `Hi ${firstName},`,
+    "",
+    copy.intro.charAt(0).toUpperCase() + copy.intro.slice(1),
+    "",
+    `${c.title}`,
+    `When: ${when}`,
+    `Length: ${c.durationMinutes} minutes`,
+    `Your topic: ${c.topic}`,
+    ...(linkLine ? ["", linkLine] : []),
+    "",
+    `Your consultations: ${myConsultations}`,
+    "",
+    copy.footer,
+  ].join("\n");
+
+  const row = (label: string, value: string) =>
+    `<tr><td style="padding:6px 0;color:#4e4d6b;font-size:14px;vertical-align:top;width:90px">${label}</td><td style="padding:6px 0;font-size:14px">${value}</td></tr>`;
+  const html = `<!doctype html>
+<html><body style="margin:0;padding:24px;background:#f4f3fa;font-family:Arial,sans-serif;color:#17163a">
+  ${brandHeader()}
+  <div style="max-width:480px;margin:0 auto;background:#ffffff;border-radius:8px;padding:32px">
+    <h1 style="font-size:20px;margin:0 0 8px">${copy.heading}</h1>
+    <p style="font-size:15px;line-height:1.5;margin:0 0 20px">Hi ${escapeHtml(firstName)}, ${copy.intro}</p>
+    <table role="presentation" style="width:100%;border-collapse:collapse;margin:0 0 20px;border-top:1px solid #e4e3ef;border-bottom:1px solid #e4e3ef">
+      ${row("Session", `<strong>${escapeHtml(c.title)}</strong>`)}
+      ${row("When", escapeHtml(when))}
+      ${row("Length", `${c.durationMinutes} minutes`)}
+      ${row("Your topic", escapeHtml(c.topic))}
+    </table>
+    ${
+      join
+        ? `<a href="${escapeHtml(c.meetingUrl!)}" style="display:inline-block;background:#2b2a6e;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:6px;font-size:15px">Join the call</a>
+    <p style="font-size:13px;line-height:1.5;color:#4e4d6b;margin:16px 0 0">Call link: <a href="${escapeHtml(c.meetingUrl!)}" style="color:#4e4d6b;word-break:break-all">${escapeHtml(c.meetingUrl!)}</a></p>`
+        : copy.showLink
+          ? `<p style="font-size:14px;line-height:1.5;margin:0">The video call link will be shared with you before the consultation. You'll find it in <a href="${myConsultations}" style="color:#2b2a6e">your consultations</a>.</p>`
+          : `<a href="${myConsultations}" style="display:inline-block;background:#2b2a6e;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:6px;font-size:15px">My consultations</a>`
+    }
+    <p style="font-size:13px;line-height:1.5;color:#4e4d6b;margin:24px 0 0">${copy.footer}</p>
+  </div>
+</body></html>`;
+  return { to, subject: copy.subject, text, html };
+}
+
+/** Sent when a booking is confirmed (paid, or free). */
+export function consultationConfirmedEmail(to: string, firstName: string, c: ConsultationEmailInfo): Email {
+  return consultationEmail(to, firstName, c, {
+    subject: `Consultation booked: ${formatConsultationTime(c.startsAt)}`,
+    heading: "Your consultation is booked",
+    intro: "your one-to-one consultation is confirmed. Here are the details.",
+    footer: "Times are in GMT (Ghana time). Please join a few minutes early. If you can't make it, contact us as soon as possible.",
+    showLink: true,
+  });
+}
+
+/** Sent about a day before the consultation. */
+export function consultationReminderEmail(to: string, firstName: string, c: ConsultationEmailInfo): Email {
+  return consultationEmail(to, firstName, c, {
+    subject: `Reminder: your consultation is ${formatConsultationTime(c.startsAt)}`,
+    heading: "Your consultation is coming up",
+    intro: "this is a reminder of your one-to-one consultation.",
+    footer: "Times are in GMT (Ghana time). Have your questions and any documents you'd like reviewed ready.",
+    showLink: true,
+  });
+}
+
+/** Sent when an admin cancels a booking. */
+export function consultationCancelledEmail(to: string, firstName: string, c: ConsultationEmailInfo, paid: boolean): Email {
+  return consultationEmail(to, firstName, c, {
+    subject: "Your consultation has been cancelled",
+    heading: "Your consultation has been cancelled",
+    intro: "unfortunately, the consultation below has been cancelled.",
+    footer: paid
+      ? "We'll contact you to arrange a new time or a refund. You can also book another available slot."
+      : "You can book another available slot at any time.",
+    showLink: false,
+  });
+}

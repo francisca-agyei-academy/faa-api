@@ -7,6 +7,7 @@ import { adminCourseService as courses } from "../../services/admin/course.servi
 import { adminOrderService as orders } from "../../services/admin/order.service.js";
 import { adminStatsService as stats } from "../../services/admin/stats.service.js";
 import { adminStudentService as students } from "../../services/admin/student.service.js";
+import { consultationService } from "../../services/consultation.service.js";
 import { paymentService } from "../../services/payment.service.js";
 
 const router = Router();
@@ -78,6 +79,25 @@ router.delete("/lessons/:id", async (req, res) => {
 });
 router.post("/lessons/:id/move", async (req, res) => {
   res.json(await courses.moveLesson(req.params.id, req.body));
+});
+
+// Consultations
+router.get("/consultations/slots", async (req, res) => {
+  res.json({ slots: await consultationService.adminListSlots(req.query) });
+});
+router.post("/consultations/slots", async (req, res) => {
+  res.status(201).json({ slots: await consultationService.adminCreateSlots(req.body, adminId(req)) });
+});
+router.patch("/consultations/slots/:id", async (req, res) => {
+  res.json({ slot: await consultationService.adminUpdateSlot(req.params.id, req.body, adminId(req)) });
+});
+router.delete("/consultations/slots/:id", async (req, res) => {
+  await consultationService.adminDeleteSlot(req.params.id, adminId(req));
+  res.status(204).end();
+});
+router.post("/consultations/bookings/:id/cancel", async (req, res) => {
+  await consultationService.adminCancelBooking(req.params.id, req.body, adminId(req));
+  res.status(204).end();
 });
 
 // Students

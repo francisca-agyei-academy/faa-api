@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { requireAuth } from "../../middleware/auth.middleware.js";
 import { authService } from "../../services/auth.service.js";
+import { consultationService } from "../../services/consultation.service.js";
 import { paymentService } from "../../services/payment.service.js";
 
 const router = Router();
@@ -28,6 +29,11 @@ router.put("/lessons/:id/completed", async (req, res) => {
 });
 router.delete("/lessons/:id/completed", async (req, res) => {
   res.json(await paymentService.setLessonCompleted(req.auth!.userId, req.auth!.role, req.params.id, false));
+});
+
+// The student's consultation bookings; the call link is included once a booking is confirmed.
+router.get("/consultations", async (req, res) => {
+  res.json({ bookings: await consultationService.myBookings(req.auth!.userId) });
 });
 
 export default router;

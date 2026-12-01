@@ -5,7 +5,8 @@ import { db } from "../lib/db.js";
 import { AppError, conflict, isUniqueViolation, notFound, unauthorized } from "../lib/errors.js";
 import { logger } from "../lib/logger.js";
 import { sendEmailInBackground } from "../lib/mailer.js";
-import { formatReceiptDate, receiptEmail } from "./email.templates.js";
+import { bookingForOrder, confirmBooking, sendConfirmation } from "./consultation.booking.js";
+import { formatConsultationTime, formatReceiptDate, receiptEmail } from "./email.templates.js";
 import { initializeTransaction, verifyTransaction, type PaystackTransaction } from "../lib/paystack.js";
 import { manualOrderSchema } from "../types/admin.types.js";
 
@@ -22,9 +23,9 @@ const checkoutSchema = z.union([
 const newReference = () => `GRV-${Date.now().toString(36).toUpperCase()}-${randomBytes(3).toString("hex").toUpperCase()}`;
 
 /** Creates the order, opens a Paystack session for it and returns the payment page URL. */
-async function startPayment(
+export async function startPayment(
   user: { id: string; email: string },
-  order: { moduleId?: string; courseId?: string; amount: number },
+  order: { moduleId?: string; courseId?: string; bookingId?: string; amount: number },
   metadata: Record<string, string>,
 ) {
   const reference = newReference();
@@ -36,6 +37,10 @@ async function startPayment(
     amount: order.amount,
     currency: "GHS",
   });
+  // A consultation order is linked from the booking it pays for.
+  if (order.bookingId) {
+    await db.orm.public.ConsultationBooking.where({ id: order.bookingId }).update({ orderId: created.id });
+  }
   try {
     const session = await initializeTransaction({
       email: user.email,
@@ -193,13 +198,22 @@ async function sendReceipt(orderId: string) {
         : db.orm.public.PaymentTransaction.where({ orderId }).select("channel", "rawResponse").first(),
     ]);
 
+    const booking = await bookingForOrder(orderId);
     const lines = purchases
       .filter((p) => p.module)
       .sort((a, b) => a.module!.order - b.module!.order)
       .map((p) => ({ title: p.module!.title, detail: `Access until ${formatReceiptDate(p.expiresAt)}` }));
-    const heading = course
-      ? `${course.title} (full course)`
-      : (purchases[0]?.module?.course?.title ?? "Your purchase");
+    if (booking?.slot) {
+      lines.push({
+        title: booking.slot.title,
+        detail: `${formatConsultationTime(booking.slot.startsAt)} · ${booking.slot.durationMinutes} minutes`,
+      });
+    }
+    const heading = booking
+      ? "One-to-one consultation"
+      : course
+        ? `${course.title} (full course)`
+        : (purchases[0]?.module?.course?.title ?? "Your purchase");
     if (!lines.length) lines.push({ title: "No new modules", detail: "You already had access to every module in this course." });
 
     sendEmailInBackground(
@@ -251,6 +265,7 @@ async function fulfil(reference: string, source: "callback" | "webhook") {
   if (!order) throw notFound("Payment not found");
   const target = { moduleId: order.moduleId, courseId: order.courseId };
   if (order.status === "SUCCESS") return { status: "SUCCESS" as const, ...target };
+  const booking = !order.moduleId && !order.courseId ? await bookingForOrder(order.id) : null;
 
   const tx = await verifyTransaction(reference);
   await recordTransaction(order.id, tx);
@@ -277,6 +292,8 @@ async function fulfil(reference: string, source: "callback" | "webhook") {
       } else if (order.courseId) {
         const modules = await t.orm.public.Module.where({ courseId: order.courseId, isPublished: true }).select("id").all();
         for (const m of modules) await grantModule(t, order, m.id, paidAt, { extendActive: false });
+      } else if (booking) {
+        await confirmBooking(t, booking.id, paidAt);
       } else {
         return false;
       }
@@ -287,6 +304,7 @@ async function fulfil(reference: string, source: "callback" | "webhook") {
       log.info({ event: "payment.succeeded", source, reference, userId: order.userId, ...target }, "payment confirmed; access granted");
       // Only the call that granted access sends it, so the callback and webhook don't send two.
       await sendReceipt(order.id);
+      if (booking) await sendConfirmation(booking.id);
     }
     return { status: "SUCCESS" as const, ...target };
   }
@@ -306,7 +324,7 @@ async function verifyForUser(userId: string, reference: string) {
   const order = await db.orm.public.Order.where({ reference }).select("userId").first();
   if (!order || order.userId !== userId) throw notFound("Payment not found");
   const result = await fulfil(reference, "callback");
-  const [module, course] = await Promise.all([
+  const [module, course, booking] = await Promise.all([
     result.moduleId
       ? db.orm.public.Module.where({ id: result.moduleId })
           .select("id", "title")
@@ -314,8 +332,14 @@ async function verifyForUser(userId: string, reference: string) {
           .first()
       : null,
     result.courseId ? db.orm.public.Course.where({ id: result.courseId }).select("slug", "title").first() : null,
+    result.moduleId || result.courseId
+      ? null
+      : db.orm.public.Order.where({ reference }).select("id").first().then((o) => (o ? bookingForOrder(o.id) : null)),
   ]);
-  return { status: result.status, module, course };
+  const consultation = booking?.slot
+    ? { status: booking.status, title: booking.slot.title, startsAt: booking.slot.startsAt, durationMinutes: booking.slot.durationMinutes }
+    : null;
+  return { status: result.status, module, course, consultation };
 }
 
 /**

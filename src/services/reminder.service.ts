@@ -2,7 +2,7 @@ import { and } from "@prisma/orm-postgres/orm-client";
 import { db } from "../lib/db.js";
 import { logger } from "../lib/logger.js";
 import { sendEmailInBackground, type Email } from "../lib/mailer.js";
-import { accessEndedEmail, accessEndingEmail, type AccessItem } from "./email.templates.js";
+import { accessEndedEmail, accessEndingEmail, consultationReminderEmail, type AccessItem } from "./email.templates.js";
 import { modulePositions, renewPath } from "./payment.service.js";
 
 const log = logger.child({ module: "reminders" });
@@ -80,11 +80,46 @@ async function sendKind(kind: Kind, now: Date) {
   return byUser.size;
 }
 
+/**
+ * "Your consultation is coming up": once, within the 24 hours before it starts. Skipped for a
+ * booking made less than a day ahead, as its confirmation email has only just gone out.
+ */
+async function sendConsultationReminders(now: Date) {
+  const soon = new Date(now.getTime() + DAY_MS);
+  const due = await db.orm.public.ConsultationBooking.where((b) => and(b.status.eq("CONFIRMED"), b.reminderSentAt.isNull()))
+    .select("id", "confirmedAt")
+    .include("slot", (s) => s.select("startsAt"))
+    .limit(500)
+    .all();
+  let sent = 0;
+  for (const b of due) {
+    const startsAt = b.slot?.startsAt;
+    if (!startsAt || startsAt <= now || startsAt > soon) continue;
+    const bookedLate = b.confirmedAt && startsAt.getTime() - b.confirmedAt.getTime() < DAY_MS;
+    // Claim it; if another run already did, skip.
+    const claimed = await db.orm.public.ConsultationBooking.where((x) => and(x.id.eq(b.id), x.reminderSentAt.isNull()))
+      .select("id")
+      .update({ reminderSentAt: now });
+    if (!claimed || bookedLate) continue;
+    const full = await db.orm.public.ConsultationBooking.where({ id: b.id })
+      .select("topic")
+      .include("user", (u) => u.select("email", "firstName", "isActive"))
+      .include("slot", (s) => s.select("title", "startsAt", "durationMinutes", "meetingUrl"))
+      .first();
+    if (!full?.user?.isActive || !full.slot) continue;
+    sendEmailInBackground(consultationReminderEmail(full.user.email, full.user.firstName, { ...full.slot, topic: full.topic }));
+    log.info({ event: "consultation.reminder", bookingId: b.id }, "consultation reminder queued");
+    sent++;
+  }
+  return sent;
+}
+
 /** Sends every reminder that is due. Safe to run at any time and as often as you like. */
 export async function runAccessReminders(now = new Date()) {
   const ending = await sendKind("ending", now);
   const ended = await sendKind("ended", now);
-  return { ending, ended };
+  const consultations = await sendConsultationReminders(now);
+  return { ending, ended, consultations };
 }
 
 let timer: NodeJS.Timeout | null = null;

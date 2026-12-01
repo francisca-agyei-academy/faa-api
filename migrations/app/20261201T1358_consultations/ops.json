@@ -1,0 +1,526 @@
+[
+  {
+    "id": "table.ConsultationBooking",
+    "label": "Create table \"ConsultationBooking\"",
+    "summary": "Creates table \"ConsultationBooking\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "ConsultationBooking"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"ConsultationBooking\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"ConsultationBooking\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"ConsultationBooking\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"ConsultationBooking\"",
+        "sql": "CREATE TABLE \"public\".\"ConsultationBooking\" (\n  \"cancelledAt\" timestamptz(3),\n  \"confirmedAt\" timestamptz(3),\n  \"createdAt\" timestamptz NOT NULL,\n  \"id\" character(24) NOT NULL,\n  \"orderId\" character(24),\n  \"reminderSentAt\" timestamptz(3),\n  \"slotId\" character(24) NOT NULL,\n  \"status\" text DEFAULT 'PENDING' NOT NULL,\n  \"topic\" text NOT NULL,\n  \"updatedAt\" timestamptz NOT NULL,\n  \"userId\" character(24) NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"ConsultationBooking_status_check_d0c3efb9\" CHECK (\"status\" IN ('PENDING', 'CONFIRMED', 'CANCELLED', 'NEEDS_ATTENTION'))\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"ConsultationBooking\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"ConsultationBooking\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"ConsultationBooking\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.ConsultationSlot",
+    "label": "Create table \"ConsultationSlot\"",
+    "summary": "Creates table \"ConsultationSlot\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "ConsultationSlot"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"ConsultationSlot\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"ConsultationSlot\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"ConsultationSlot\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"ConsultationSlot\"",
+        "sql": "CREATE TABLE \"public\".\"ConsultationSlot\" (\n  \"bookedAt\" timestamptz(3),\n  \"createdAt\" timestamptz NOT NULL,\n  \"durationMinutes\" int4 NOT NULL,\n  \"heldByUserId\" character(24),\n  \"heldUntil\" timestamptz(3),\n  \"id\" character(24) NOT NULL,\n  \"isPublished\" bool DEFAULT true NOT NULL,\n  \"meetingUrl\" text,\n  \"price\" int4 NOT NULL,\n  \"startsAt\" timestamptz(3) NOT NULL,\n  \"title\" text DEFAULT 'Consultation' NOT NULL,\n  \"updatedAt\" timestamptz NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"ConsultationSlot\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"ConsultationSlot\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"ConsultationSlot\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "unique.ConsultationBooking.ConsultationBooking_orderId_key",
+    "label": "Add unique constraint on \"ConsultationBooking\" (orderId)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "ConsultationBooking_orderId_key",
+        "table": "ConsultationBooking"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"ConsultationBooking_orderId_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "ConsultationBooking_orderId_key",
+          "public",
+          "\"public\".\"ConsultationBooking\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"ConsultationBooking_orderId_key\" on \"ConsultationBooking\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"ConsultationBooking_orderId_key\"",
+        "sql": "ALTER TABLE \"public\".\"ConsultationBooking\" ADD CONSTRAINT \"ConsultationBooking_orderId_key\" UNIQUE (\"orderId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"ConsultationBooking_orderId_key\" exists on (orderId)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "ConsultationBooking_orderId_key",
+          "public",
+          "\"public\".\"ConsultationBooking\"",
+          "u",
+          "[\"orderId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.ConsultationBooking.ConsultationBooking_slotId_idx_4d7c6bc9",
+    "label": "Create index \"ConsultationBooking_slotId_idx_4d7c6bc9\" on \"ConsultationBooking\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "ConsultationBooking_slotId_idx_4d7c6bc9",
+        "table": "ConsultationBooking"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"ConsultationBooking_slotId_idx_4d7c6bc9\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"ConsultationBooking_slotId_idx_4d7c6bc9\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"ConsultationBooking_slotId_idx_4d7c6bc9\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"ConsultationBooking_slotId_idx_4d7c6bc9\"",
+        "sql": "CREATE INDEX \"ConsultationBooking_slotId_idx_4d7c6bc9\" ON \"public\".\"ConsultationBooking\" (\"slotId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"ConsultationBooking_slotId_idx_4d7c6bc9\" exists on \"ConsultationBooking\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"ConsultationBooking_slotId_idx_4d7c6bc9\"",
+          "i",
+          "I",
+          "\"public\".\"ConsultationBooking\"",
+          "btree",
+          "[\"slotId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.ConsultationBooking.ConsultationBooking_userId_idx_a489d58a",
+    "label": "Create index \"ConsultationBooking_userId_idx_a489d58a\" on \"ConsultationBooking\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "ConsultationBooking_userId_idx_a489d58a",
+        "table": "ConsultationBooking"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"ConsultationBooking_userId_idx_a489d58a\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"ConsultationBooking_userId_idx_a489d58a\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"ConsultationBooking_userId_idx_a489d58a\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"ConsultationBooking_userId_idx_a489d58a\"",
+        "sql": "CREATE INDEX \"ConsultationBooking_userId_idx_a489d58a\" ON \"public\".\"ConsultationBooking\" (\"userId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"ConsultationBooking_userId_idx_a489d58a\" exists on \"ConsultationBooking\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"ConsultationBooking_userId_idx_a489d58a\"",
+          "i",
+          "I",
+          "\"public\".\"ConsultationBooking\"",
+          "btree",
+          "[\"userId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.ConsultationSlot.ConsultationSlot_startsAt_idx_5ff0df68",
+    "label": "Create index \"ConsultationSlot_startsAt_idx_5ff0df68\" on \"ConsultationSlot\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "ConsultationSlot_startsAt_idx_5ff0df68",
+        "table": "ConsultationSlot"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"ConsultationSlot_startsAt_idx_5ff0df68\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"ConsultationSlot_startsAt_idx_5ff0df68\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"ConsultationSlot_startsAt_idx_5ff0df68\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"ConsultationSlot_startsAt_idx_5ff0df68\"",
+        "sql": "CREATE INDEX \"ConsultationSlot_startsAt_idx_5ff0df68\" ON \"public\".\"ConsultationSlot\" (\"startsAt\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"ConsultationSlot_startsAt_idx_5ff0df68\" exists on \"ConsultationSlot\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"ConsultationSlot_startsAt_idx_5ff0df68\"",
+          "i",
+          "I",
+          "\"public\".\"ConsultationSlot\"",
+          "btree",
+          "[\"startsAt\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.ConsultationBooking.ConsultationBooking_slotId_fkey",
+    "label": "Add foreign key \"ConsultationBooking_slotId_fkey\" on \"ConsultationBooking\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "ConsultationBooking_slotId_fkey",
+        "table": "ConsultationBooking"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"ConsultationBooking_slotId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "ConsultationBooking_slotId_fkey",
+          "public",
+          "\"public\".\"ConsultationBooking\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"ConsultationBooking_slotId_fkey\" on \"ConsultationBooking\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"ConsultationBooking_slotId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"ConsultationBooking\"\nADD CONSTRAINT \"ConsultationBooking_slotId_fkey\"\nFOREIGN KEY (\"slotId\")\nREFERENCES \"public\".\"ConsultationSlot\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"ConsultationBooking_slotId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "ConsultationBooking_slotId_fkey",
+          "public",
+          "\"public\".\"ConsultationBooking\"",
+          "f",
+          "[\"slotId\"]",
+          "\"public\".\"ConsultationSlot\"",
+          "[\"id\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.ConsultationBooking.ConsultationBooking_userId_fkey",
+    "label": "Add foreign key \"ConsultationBooking_userId_fkey\" on \"ConsultationBooking\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "ConsultationBooking_userId_fkey",
+        "table": "ConsultationBooking"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"ConsultationBooking_userId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "ConsultationBooking_userId_fkey",
+          "public",
+          "\"public\".\"ConsultationBooking\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"ConsultationBooking_userId_fkey\" on \"ConsultationBooking\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"ConsultationBooking_userId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"ConsultationBooking\"\nADD CONSTRAINT \"ConsultationBooking_userId_fkey\"\nFOREIGN KEY (\"userId\")\nREFERENCES \"public\".\"User\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"ConsultationBooking_userId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "ConsultationBooking_userId_fkey",
+          "public",
+          "\"public\".\"ConsultationBooking\"",
+          "f",
+          "[\"userId\"]",
+          "\"public\".\"User\"",
+          "[\"id\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.ConsultationBooking.ConsultationBooking_orderId_fkey",
+    "label": "Add foreign key \"ConsultationBooking_orderId_fkey\" on \"ConsultationBooking\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "ConsultationBooking_orderId_fkey",
+        "table": "ConsultationBooking"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"ConsultationBooking_orderId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "ConsultationBooking_orderId_fkey",
+          "public",
+          "\"public\".\"ConsultationBooking\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"ConsultationBooking_orderId_fkey\" on \"ConsultationBooking\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"ConsultationBooking_orderId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"ConsultationBooking\"\nADD CONSTRAINT \"ConsultationBooking_orderId_fkey\"\nFOREIGN KEY (\"orderId\")\nREFERENCES \"public\".\"Order\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"ConsultationBooking_orderId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "ConsultationBooking_orderId_fkey",
+          "public",
+          "\"public\".\"ConsultationBooking\"",
+          "f",
+          "[\"orderId\"]",
+          "\"public\".\"Order\"",
+          "[\"id\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rowLevelSecurity.public.ConsultationBooking",
+    "label": "Enable row-level security on \"ConsultationBooking\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rowLevelSecurity",
+        "name": "ConsultationBooking"
+      }
+    },
+    "precheck": [
+      {
+        "description": "check RLS is not already enabled on \"ConsultationBooking\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND NOT (\"c\".\"relrowsecurity\"))) AS \"result\"",
+        "params": [
+          "public",
+          "ConsultationBooking"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "enable row-level security on \"ConsultationBooking\"",
+        "sql": "ALTER TABLE \"public\".\"ConsultationBooking\" ENABLE ROW LEVEL SECURITY"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify row-level security is enabled on \"ConsultationBooking\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"c\".\"relrowsecurity\")) AS \"result\"",
+        "params": [
+          "public",
+          "ConsultationBooking"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rowLevelSecurity.public.ConsultationSlot",
+    "label": "Enable row-level security on \"ConsultationSlot\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rowLevelSecurity",
+        "name": "ConsultationSlot"
+      }
+    },
+    "precheck": [
+      {
+        "description": "check RLS is not already enabled on \"ConsultationSlot\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND NOT (\"c\".\"relrowsecurity\"))) AS \"result\"",
+        "params": [
+          "public",
+          "ConsultationSlot"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "enable row-level security on \"ConsultationSlot\"",
+        "sql": "ALTER TABLE \"public\".\"ConsultationSlot\" ENABLE ROW LEVEL SECURITY"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify row-level security is enabled on \"ConsultationSlot\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"c\".\"relrowsecurity\")) AS \"result\"",
+        "params": [
+          "public",
+          "ConsultationSlot"
+        ]
+      }
+    ]
+  }
+]
