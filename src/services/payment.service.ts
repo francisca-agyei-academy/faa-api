@@ -388,6 +388,8 @@ async function myPurchases(userId: string) {
     ...p,
     isActive: p.expiresAt > now,
     renewPath: p.module?.course ? renewPath(p.module.course.slug, positions.get(p.module.id)) : "/courses",
+    /** The module's number in its course (1, 2, 3… among published modules); null if it's hidden. */
+    position: (p.module && positions.get(p.module.id)) ?? null,
     progress: (p.module && progress.get(p.module.id)) ?? { total: 0, completed: 0 },
   }));
 }
