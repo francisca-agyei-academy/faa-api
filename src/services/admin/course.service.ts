@@ -1,5 +1,6 @@
 import { db } from "../../lib/db.js";
-import { conflict, isForeignKeyViolation, isUniqueViolation, notFound } from "../../lib/errors.js";
+import { badRequest, conflict, isForeignKeyViolation, isUniqueViolation, notFound } from "../../lib/errors.js";
+import { previewLessonImport } from "../../lib/lesson-import.js";
 import { logger } from "../../lib/logger.js";
 import { parseUpdate } from "../../lib/validation.js";
 import { deleteStoredImage, uploadCourseImage } from "../../lib/storage.js";
@@ -7,6 +8,7 @@ import {
   courseCreateSchema,
   courseUpdateSchema,
   lessonCreateSchema,
+  lessonImportSchema,
   lessonUpdateSchema,
   moduleCreateSchema,
   moduleUpdateSchema,
@@ -192,6 +194,47 @@ async function removeLesson(id: string, adminId: string) {
   log.info({ event: "admin.lesson_deleted", adminId, lessonId: id }, "lesson deleted");
 }
 
+/** Turns an uploaded Word or PDF file into lesson options to review. Nothing is saved yet. */
+async function previewLessonFile(moduleId: string, file: { buffer: Buffer; originalname: string; mimetype: string } | undefined) {
+  if (!file) throw badRequest("Choose a Word (.docx) or PDF file to upload.");
+  const module = await db.orm.public.Module.where({ id: moduleId }).select("id").first();
+  if (!module) throw notFound("Module not found");
+  try {
+    return await previewLessonImport(file);
+  } catch (err) {
+    if ((err as Error).message === "UNSUPPORTED") throw badRequest("Upload a Word (.docx) or PDF file. Older .doc files need to be saved as .docx first.");
+    log.warn({ err, moduleId, file: file.originalname }, "lesson import: could not read file");
+    throw badRequest("This file couldn't be read. Check that it opens in Word or a PDF viewer, then try again.");
+  }
+}
+
+/** Saves reviewed lessons: after the existing ones, or in place of them. */
+async function importLessons(moduleId: string, body: unknown, adminId: string) {
+  const { mode, lessons } = lessonImportSchema.parse(body);
+  const module = await db.orm.public.Module.where({ id: moduleId }).select("id").first();
+  if (!module) throw notFound("Module not found");
+  const created = await db.transaction(async (t) => {
+    let start = 0;
+    if (mode === "replace") {
+      // Deleting a lesson also deletes students' progress in it (cascade).
+      for (;;) {
+        const l = await t.orm.public.Lesson.where({ moduleId }).select("id").first();
+        if (!l) break;
+        await t.orm.public.Lesson.where({ id: l.id }).delete();
+      }
+    } else {
+      const { maxOrder } = await t.orm.public.Lesson.where({ moduleId }).aggregate((a) => ({ maxOrder: a.max("order") }));
+      start = maxOrder ?? 0;
+    }
+    for (const [i, lesson] of lessons.entries()) {
+      await t.orm.public.Lesson.create({ moduleId, order: start + i + 1, title: lesson.title, body: lesson.body });
+    }
+    return lessons.length;
+  });
+  log.info({ event: "admin.lessons_imported", adminId, moduleId, mode, count: created }, "lessons imported");
+  return { imported: created };
+}
+
 /** Swaps a lesson with its neighbour; (moduleId, order) is unique, so it parks one at -1 first. */
 async function moveLesson(id: string, body: unknown) {
   const { direction } = moveSchema.parse(body);
@@ -222,6 +265,8 @@ async function retryOnClash<T>(run: () => Promise<T>): Promise<T> {
 }
 
 export const adminCourseService = {
+  previewLessonFile,
+  importLessons,
   listLessons,
   createLesson,
   updateLesson,

@@ -74,6 +74,13 @@ export const lessonCreateSchema = z.object({
 
 export const lessonUpdateSchema = lessonCreateSchema.partial();
 
+/** Lessons reviewed in the import preview, saved in one go. */
+export const lessonImportSchema = z.object({
+  /** append: after the module's current lessons. replace: delete them first (students' progress in them goes too). */
+  mode: z.enum(["append", "replace"]),
+  lessons: z.array(lessonCreateSchema.extend({ body: z.string().max(300_000) })).min(1).max(150),
+});
+
 const page = z.coerce.number().int().min(1).default(1);
 const pageSize = z.coerce.number().int().min(1).max(100).default(20);
 

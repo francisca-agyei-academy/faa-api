@@ -19,6 +19,8 @@ const adminId = (req: Express.Request) => req.auth!.userId;
 
 // Kept in memory only long enough to resize and send to R2.
 const imageUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_UPLOAD_BYTES, files: 1 } });
+// Word or PDF course content, turned into lessons (up to 15 MB).
+const documentUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 15 * 1024 * 1024, files: 1 } });
 
 router.get("/stats", async (_req, res) => {
   res.json(await stats.overview());
@@ -64,6 +66,12 @@ router.post("/modules/:id/move", async (req, res) => {
 });
 
 // Lessons
+router.post("/modules/:id/lessons/import/preview", documentUpload.single("file"), async (req, res) => {
+  res.json(await courses.previewLessonFile(String(req.params.id), req.file));
+});
+router.post("/modules/:id/lessons/import", async (req, res) => {
+  res.status(201).json(await courses.importLessons(req.params.id, req.body, adminId(req)));
+});
 router.get("/modules/:id/lessons", async (req, res) => {
   res.json(await courses.listLessons(req.params.id));
 });
