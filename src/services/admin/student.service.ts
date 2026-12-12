@@ -141,4 +141,21 @@ async function create(body: unknown, adminId: string) {
   return { student, temporaryPassword };
 }
 
-export const adminStudentService = { list, get, update, create };
+/**
+ * Takes away a student's access to one module (a mistaken grant, a refund, or a module being retired).
+ * The order and payment records stay; only the access and the student's progress in it go.
+ */
+async function removePurchase(studentId: string, purchaseId: string, adminId: string) {
+  const purchase = await db.orm.public.Purchase.where({ id: purchaseId, userId: studentId }).select("id", "moduleId").first();
+  if (!purchase) throw notFound("Purchase not found");
+  const lessonIds = (await db.orm.public.Lesson.where({ moduleId: purchase.moduleId }).select("id").all()).map((l) => l.id);
+  await db.transaction(async (t) => {
+    for (const lessonId of lessonIds) {
+      await t.orm.public.LessonProgress.where({ userId: studentId, lessonId }).delete();
+    }
+    await t.orm.public.Purchase.where({ id: purchase.id }).delete();
+  });
+  log.info({ event: "admin.purchase_removed", adminId, studentId, purchaseId, moduleId: purchase.moduleId }, "module access removed");
+}
+
+export const adminStudentService = { list, get, update, create, removePurchase };

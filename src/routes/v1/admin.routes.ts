@@ -114,6 +114,10 @@ router.get("/students/:id", async (req, res) => {
 router.post("/students/:id/orders", async (req, res) => {
   res.status(201).json({ order: await paymentService.recordManualOrder(adminId(req), req.params.id, req.body) });
 });
+router.delete("/students/:id/purchases/:purchaseId", async (req, res) => {
+  await students.removePurchase(req.params.id, req.params.purchaseId, adminId(req));
+  res.status(204).end();
+});
 router.patch("/students/:id", async (req, res) => {
   res.json({ student: await students.update(req.params.id, req.body, adminId(req)) });
 });
